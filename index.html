@@ -31,10 +31,20 @@
     color:#fff; font-size:15px; font-weight:600; }
   button:active { background:rgba(255,255,255,.3); }
   button:disabled { opacity:.35; }
+  button.on { background:#f5c542; color:#151515; }
   #win { position:fixed; inset:0; z-index:2000; background:rgba(0,0,0,.7); display:flex;
     flex-direction:column; align-items:center; justify-content:center; gap:16px; font-size:20px; }
   #win[hidden] { display:none; }
   #win button { flex:none; padding:14px 28px; }
+
+  /* Baka Mode: bigger, bolder text everywhere */
+  body.baka header { font-size:22px; padding:10px 14px; }
+  body.baka .corner { font-size:calc(var(--w) * .42); font-weight:800; letter-spacing:-2px; }
+  body.baka .pip { font-size:calc(var(--w) * .7); }
+  body.baka .slot { font-size:calc(var(--w) * .6); }
+  body.baka footer button { font-size:18px; font-weight:700; padding:16px 2px; }
+  body.baka #win { font-size:30px; }
+  body.baka #win button { font-size:22px; }
 </style>
 </head>
 <body>
@@ -45,6 +55,7 @@
   <button id="undoBtn">Undo</button>
   <button id="drawBtn">Draw 1</button>
   <button id="autoBtn">Finish</button>
+  <button id="bakaBtn" aria-pressed="false">Baka</button>
 </footer>
 <div id="win" hidden>
   <div>🎉 You won!</div>
@@ -59,6 +70,7 @@ const F = ['f0','f1','f2','f3'];
 const T = ['t0','t1','t2','t3','t4','t5','t6'];
 const PILES = ['stock','waste', ...F, ...T];
 const KEY = 'solitaire-v1';
+const BAKA_KEY = 'solitaire-baka';
 const $ = id => document.getElementById(id);
 const board = $('board');
 
@@ -66,7 +78,7 @@ const suit = c => Math.floor(c / 13);
 const rank = c => c % 13;
 const isRed = c => suit(c) === 1 || suit(c) === 2;
 
-let G, past = [], drag = null, auto = null;
+let G, past = [], drag = null, auto = null, baka = false;
 let W, H, cw, ch, gap, x0;
 
 /* ---------- Setup ---------- */
@@ -132,7 +144,8 @@ function render() {
     const p = pile(id), pos = slotPos(id);
     if (id[0] === 't') {
       const down = G.down[id[1]];
-      const downGap = ch * .17, upGap = ch * .32;
+      // Baka Mode spreads face-up cards further apart so the bigger corner text isn't covered
+      const downGap = ch * .17, upGap = ch * (baka ? .4 : .32);
       const need = down * downGap + Math.max(0, p.length - down - 1) * upGap;
       const room = H - pos.y - ch - 4;
       const k = need > room ? room / need : 1;   // squeeze long columns
@@ -315,6 +328,14 @@ function save() {
 
 function update() { render(); ui(); save(); }
 
+function applyBaka() {
+  document.body.classList.toggle('baka', baka);
+  $('bakaBtn').classList.toggle('on', baka);
+  $('bakaBtn').setAttribute('aria-pressed', baka);
+  try { localStorage.setItem(BAKA_KEY, baka ? '1' : '0'); } catch {}
+  resize();                           // card spacing changes in Baka Mode
+}
+
 function newGame(draw) {
   stopAuto();
   G = deal(draw);
@@ -327,6 +348,7 @@ const okToQuit = () => !G.moves || won() || confirm('Start a new game?');
 $('newBtn').onclick = () => { if (okToQuit()) newGame(G.draw); };
 $('againBtn').onclick = () => newGame(G.draw);
 $('drawBtn').onclick = () => { if (okToQuit()) newGame(G.draw === 1 ? 3 : 1); };
+$('bakaBtn').onclick = () => { baka = !baka; applyBaka(); };
 $('undoBtn').onclick = () => {
   stopAuto();
   if (!past.length) return;
@@ -344,9 +366,13 @@ setInterval(() => {
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved) { G = saved.G; past = saved.past; }
+  baka = localStorage.getItem(BAKA_KEY) === '1';
 } catch {}
 G = G || deal(1);
 new ResizeObserver(resize).observe(board);
+document.body.classList.toggle('baka', baka);
+$('bakaBtn').classList.toggle('on', baka);
+$('bakaBtn').setAttribute('aria-pressed', baka);
 resize();
 ui();
 </script>
